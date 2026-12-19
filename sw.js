@@ -1,6 +1,6 @@
 // 짝꿍 찾기 service worker: keeps the game playable offline.
 // When you update any file, bump VERSION so tablets pick up the new files.
-const VERSION = 'memory-v1';
+const VERSION = 'memory-v2';
 // fruits/fruits.json 순서 그대로 (tests/assets.test.js가 빠진 것이 없는지 확인해요)
 const FRUITS = ['watermelon', 'cucumber', 'eggplant', 'carrot', 'sweetpotato', 'pumpkin', 'banana', 'strawberry', 'cherry', 'tangerine', 'apple', 'tomato', 'grape', 'peach', 'pear', 'pineapple', 'kiwi', 'lemon', 'melon', 'blueberry', 'persimmon', 'mango', 'pomegranate', 'broccoli', 'corn', 'onion', 'potato', 'mushroom', 'paprika', 'radish', 'cabbage', 'garlic'];
 const SHELL = ['./', './index.html', './logic.js', './manifest.webmanifest', './icons/icon-maskable-512.png',

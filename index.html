@@ -140,21 +140,37 @@ function layout() {
 addEventListener('resize', () => requestAnimationFrame(layout));
 
 // ---------- sound ----------
-let ac = null;
+// Same handling as 한글 기차, which works well on the iPad and Galaxy Tab:
+// one audio context -> master gain -> compressor (loud enough on tablet speakers), a fresh context when iOS
+// freezes its clock, unlock only on touchend / pointerup / click, and everything paused while the app is away.
+let actx = null, master = null, acCheck = null, pausedByUs = false;
 // iPadOS 16.4+: play like a music app, so sound is heard even when the iPad is on silent.
 try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
-function ctx() {
-  if (!ac) { const C = window.AudioContext || window.webkitAudioContext; if (C) ac = new C(); }
-  return ac;
+// iOS sometimes leaves the audio clock frozen after an interruption: throw it away and start fresh.
+function resetAudio() {
+  const old = actx; actx = null; acCheck = null;
+  try { old && old.close(); } catch (e) {}
+  music.contextLost();
+  audio(); music.start();
 }
 function audio() {
-  ctx();
-  if (ac && ac.state !== 'running') {
-    ac.resume();
-    // older iOS only wakes the audio once something is actually played inside a touch
-    try { const s = ac.createBufferSource(); s.buffer = ac.createBuffer(1, 1, 22050); s.connect(ac.destination); s.start(0); } catch (e) {}
-  }
-  return ac;
+  try {
+    if (!actx) {
+      const C = window.AudioContext || window.webkitAudioContext; if (!C) return null;
+      actx = new C();
+      const comp = actx.createDynamicsCompressor(); comp.threshold.value = -14; comp.knee.value = 10; comp.ratio.value = 6; comp.attack.value = 0.003; comp.release.value = 0.2; comp.connect(actx.destination);
+      master = actx.createGain(); master.gain.value = 2; master.connect(comp);
+      actx.onstatechange = () => { acCheck = null; };
+    }
+    if (actx.state === 'closed') { actx = null; return audio(); }
+    if (actx.state === 'running') {
+      const now = performance.now();
+      if (acCheck && now - acCheck.at > 400 && actx.currentTime === acCheck.t) { resetAudio(); return actx; }
+      acCheck = { at: now, t: actx.currentTime };
+    }
+    if (actx.state !== 'running' && !pausedByUs) { const r = actx.resume(); if (r && r.catch) r.catch(() => {}); }
+  } catch (e) { actx = null; }
+  return actx;
 }
 function tone(freq, t0, dur, type = 'sine', vol = 0.25, slide = 0, dest = null, at = null) {
   const a = audio(); if (!a) return;
@@ -162,10 +178,11 @@ function tone(freq, t0, dur, type = 'sine', vol = 0.25, slide = 0, dest = null, 
   o.type = type; o.frequency.setValueAtTime(freq, t);
   if (slide) o.frequency.exponentialRampToValueAtTime(freq * slide, t + dur);
   g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  o.connect(g).connect(dest || a.destination); o.start(t); o.stop(t + dur + 0.05);
+  o.connect(g).connect(dest || master); o.start(t); o.stop(t + dur + 0.05);
 }
 
 // Background music: audio/bgm.mp3 when it is there (listed in audio/sounds.json), else a little synth tune.
+// The mp3 is streamed by an <audio> element into the same context (a whole song decoded would take 100 MB+).
 const music = (() => {
   const _ = null;
   const MEL = [
@@ -175,39 +192,61 @@ const music = (() => {
   const ROOT = [48, 43, 45, 41];
   const E = 60 / 116 / 2;
   const hz = m => 440 * Math.pow(2, (m - 69) / 12);
-  const VOL = 0.35;
-  let on = store.get('music', true), timer = null, bus = null, next = 0, step = 0, src = null, playing = false;
+  const VOL = 0.18;
+  let on = store.get('music', true), timer = null, bus = null, next = 0, step = 0;
+  let url = null, el = null, src = null;         // the music file, its player, and the player's link into the context
   function play(i, t) {
     const m = MEL[i];
     if (m != null) tone(hz(m), 0, E * 1.8, 'triangle', 0.22, 0, bus, t);
     const r = ROOT[i >> 3], k = i & 7;
     if (k === 0 || k === 4) tone(hz(k === 0 ? r : r + 7), 0, E * 1.6, 'sine', 0.26, 0, bus, t);
   }
-  function tick() { while (next < ac.currentTime + 0.3) { play(step, next); step = (step + 1) % MEL.length; next += E; } }
+  function tick() { if (!actx) return; while (next < actx.currentTime + 0.3) { play(step, next); step = (step + 1) % MEL.length; next += E; } }
+  const playing = () => !!(timer || (el && !el.paused));
   function start() {
-    const a = audio(); if (!a || !on || timer || playing || document.hidden) return;
-    if (!bus) { bus = a.createGain(); bus.gain.value = VOL; bus.connect(a.destination); }
-    if (bgm) {
-      // streamed, not decoded: a whole song decoded would take 100 MB+ on the tablet
-      if (!src) { src = a.createMediaElementSource(bgm); src.connect(bus); }
-      const p = bgm.play(); if (p && p.catch) p.catch(() => {});
-      playing = true; return;
+    const a = audio(); if (!a || !on || playing() || document.hidden) return;
+    if (!bus) { bus = a.createGain(); bus.gain.value = VOL; bus.connect(master); }
+    if (url) {
+      if (!el) { el = new Audio(url); el.loop = true; el.preload = 'auto'; el.addEventListener('error', () => { url = null; contextLost(); start(); }); }
+      if (!src) { try { src = a.createMediaElementSource(el); src.connect(bus); } catch (e) {} }
+      const p = el.play(); if (p && p.catch) p.catch(() => {});
+      return;
     }
     next = a.currentTime + 0.15; timer = setInterval(tick, 90); tick();
   }
-  function stop() { clearInterval(timer); timer = null; if (bgm) bgm.pause(); playing = false; }
-  function fileReady() { const was = playing || timer; stop(); if (was) start(); }
+  function stop() { clearInterval(timer); timer = null; if (el) el.pause(); }
+  // a new context needs a new player (a player can only ever be linked to one context)
+  function contextLost() { stop(); el = null; src = null; bus = null; }
+  function useFile(u) { const was = playing(); stop(); url = u; if (was) start(); }
   // softer while the "well done" fanfare plays
   function duck(sec) {
-    if (!bus) return; const t = ac.currentTime;
-    bus.gain.cancelScheduledValues(t); bus.gain.setTargetAtTime(0.06, t, 0.05); bus.gain.setTargetAtTime(VOL, t + sec, 0.4);
+    if (!bus || !actx) return; const t = actx.currentTime;
+    bus.gain.cancelScheduledValues(t); bus.gain.setTargetAtTime(VOL * 0.2, t, 0.05); bus.gain.setTargetAtTime(VOL, t + sec, 0.4);
   }
   function toggle() { on = !on; store.set('music', on); on ? start() : stop(); return on; }
-  return { start, stop, duck, toggle, fileReady, get on() { return on; } };
+  // leaving the app: hold the song exactly where it is; coming back: carry on
+  function hold() { if (el && !el.paused) { el.pause(); el._held = true; } }
+  function carryOn() { if (el && el._held) { el._held = false; if (on) { const p = el.play(); if (p && p.catch) p.catch(() => {}); } } }
+  return { start, stop, duck, toggle, useFile, contextLost, hold, carryOn, get on() { return on; } };
 })();
-document.addEventListener('visibilitychange', () => (document.hidden ? music.stop() : music.start()));
 
-// Always full screen: the home-screen app already is; in a browser, the first touch asks for it.
+// Leaving the app pauses every sound exactly where it is; coming back resumes it.
+// If iOS refuses to resume without a tap, the next tap does it.
+function pauseAll() {
+  if (pausedByUs) return; pausedByUs = true; acCheck = null;
+  music.hold();
+  if (actx && actx.state === 'running') { const r = actx.suspend(); if (r && r.catch) r.catch(() => {}); }
+}
+function resumeAll() {
+  if (!pausedByUs) return; pausedByUs = false; acCheck = null;
+  if (actx && actx.state !== 'running' && actx.state !== 'closed') { const r = actx.resume(); if (r && r.catch) r.catch(() => {}); }
+  music.carryOn();
+}
+document.addEventListener('visibilitychange', () => { document.hidden ? pauseAll() : resumeAll(); });
+addEventListener('pagehide', pauseAll);
+addEventListener('pageshow', () => { if (!document.hidden) resumeAll(); });
+
+// Always full screen: the home-screen app already is; in a browser, a tap asks for it.
 const standalone = matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches || navigator.standalone;
 function goFullscreen() {
   if (standalone || document.fullscreenElement || document.webkitFullscreenElement) return;
@@ -215,26 +254,25 @@ function goFullscreen() {
   if (req) { try { const p = req.call(el); if (p && p.catch) p.catch(() => {}); } catch (e) {} }
 }
 // Sound files (optional, listed in audio/sounds.json): bgm, flip, match, win. A missing one uses the synth.
-// bgm is streamed by an <audio> element; the short sounds are decoded so they play instantly.
+// Short sounds are decoded on their own offline context, so a context reset never loses them.
 const files = {};
-let bgm = null;
+let decoder = null;
+function decodeCtx() {
+  if (!decoder) { const O = window.OfflineAudioContext || window.webkitOfflineAudioContext; try { decoder = O ? new O(1, 1, 44100) : null; } catch (e) { decoder = null; } }
+  return decoder || audio();
+}
 function loadSound(name) {
-  if (name === 'bgm') {
-    bgm = new Audio('audio/bgm.mp3'); bgm.loop = true; bgm.preload = 'auto';
-    bgm.addEventListener('error', () => { bgm = null; music.fileReady(); });
-    music.fileReady();
-    return;
-  }
+  if (name === 'bgm') { music.useFile('audio/bgm.mp3'); return; }
   return fetch('audio/' + name + '.mp3')
     .then(r => (r.ok ? r.arrayBuffer() : null))
-    .then(b => b && new Promise((ok, bad) => ctx().decodeAudioData(b, ok, bad)))
+    .then(b => b && new Promise((ok, bad) => decodeCtx().decodeAudioData(b, ok, bad)))
     .then(buf => { if (buf) files[name] = buf; })
     .catch(() => {});
 }
 function playFile(name, vol = 1) {
   const a = audio(); if (!a || !files[name]) return false;
   const s = a.createBufferSource(), g = a.createGain();
-  s.buffer = files[name]; g.gain.value = vol; s.connect(g).connect(a.destination); s.start();
+  s.buffer = files[name]; g.gain.value = vol; s.connect(g).connect(master); s.start();
   return true;
 }
 const sfx = {
@@ -249,9 +287,14 @@ const sfx = {
   miss() { tone(392, 0, 0.14, 'sine', 0.13); tone(330, 0.12, 0.2, 'sine', 0.12); },
   win() { if (playFile('win')) return; [523, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.13, 0.3, 'triangle', 0.3)); [523, 659, 784].forEach(f => tone(f, 0.6, 0.9, 'sine', 0.16)); },
 };
-// iPad Safari only allows sound and full screen from the end of a touch, so try on every kind of touch event.
-function wake() { audio(); music.start(); goFullscreen(); }
-for (const ev of ['pointerdown', 'pointerup', 'touchend', 'click']) addEventListener(ev, wake, { passive: true, capture: true });
+// iOS only counts touchend / pointerup / click as a real tap for unlocking sound (not pointerdown).
+function unlock() {
+  const a = audio();
+  if (a) { try { const b = a.createBuffer(1, 1, 22050), s = a.createBufferSource(); s.buffer = b; s.connect(a.destination); s.start(0); } catch (e) {} }
+  if (pausedByUs && !document.hidden) resumeAll();
+  music.start(); goFullscreen();
+}
+for (const ev of ['touchend', 'pointerup', 'click']) addEventListener(ev, unlock, { passive: true, capture: true });
 
 // ---------- home ----------
 // Home: one big card per board size; touching it starts that game. A star marks sizes already finished.
