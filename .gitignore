@@ -1,0 +1,4 @@
+node_modules/
+.superpowers/
+tools/preview.png
+__pycache__/
