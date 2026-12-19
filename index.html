@@ -41,10 +41,34 @@ button{font-family:var(--font); border:0; cursor:pointer; touch-action:manipulat
 .lv .nm{font-size:64px; color:#7A5A3A}
 .lv .star{position:absolute; right:-16px; top:-22px; width:86px; height:86px}
 .lv .star.no path{fill:#F1E8DA; stroke:#E2D2BA}
+.lv .best{position:absolute; left:0; right:0; bottom:-58px; font-size:34px; color:#B08A5E; text-align:center}
+#dexBtn{position:absolute; left:40px; top:40px; height:104px; padding:0 30px 0 22px; border-radius:52px; background:#fff; box-shadow:0 6px 0 #EED9B8; display:flex; align-items:center; gap:10px; font-size:44px; color:#7A5A3A}
+#dexBtn svg{width:64px; height:64px}
+
+/* fruit book */
+#dex h1{position:absolute; left:0; right:0; top:26px; margin:0; text-align:center; font-weight:normal; font-size:80px; color:#5FA83E; text-shadow:0 5px 0 #fff}
+#dexGrid{position:absolute; left:160px; top:150px; width:1280px; display:grid; grid-template-columns:repeat(8, 1fr); gap:14px 12px}
+.dx{background:#fff; border-radius:24px; box-shadow:0 5px 0 #EED9B8; padding:8px 6px 0; text-align:center; font-size:30px; color:#7A5A3A}
+.dx img{display:block; width:100%; aspect-ratio:1; object-fit:contain}
+.dx span{display:block; height:42px; line-height:38px; white-space:nowrap}
+#dexBig{position:absolute; inset:0; display:none; flex-direction:column; align-items:center; justify-content:center; background:rgba(255,244,224,.94); z-index:970}
+#dexBig.on{display:flex}
+#dexBig img{width:640px; height:640px; object-fit:contain; animation:pop .45s cubic-bezier(.2,1.6,.4,1) both}
+#dexBig div{font-size:110px; color:#7A5A3A; margin-top:6px}
 
 /* game */
 .round{position:absolute; width:104px; height:104px; border-radius:50%; display:flex; align-items:center; justify-content:center; box-shadow:0 6px 0 rgba(0,0,0,.18); z-index:900}
-#back{left:34px; top:30px; background:#FF9A5A}
+#back,#dexBack{left:34px; top:30px; background:#FF9A5A}
+#hint{right:34px; top:30px; background:#FFC93C}
+#hint.used{animation:pop .3s ease}
+#hint:disabled{opacity:.45}
+#stats{position:absolute; left:1440px; width:160px; top:170px; display:flex; flex-direction:column; align-items:center; gap:22px; font-size:42px; color:#7A5A3A}
+#stats div{display:flex; flex-direction:column; align-items:center; line-height:1.05}
+#stats small{font-size:26px; color:#B08A5E}
+#peek{position:absolute; left:1440px; width:160px; top:560px; display:none; flex-direction:column; align-items:center; font-size:96px; color:#FF7A3D}
+#peek.on{display:flex}
+#peek small{font-size:30px; color:#B08A5E}
+.cd.hint .f{box-shadow:0 0 0 6px #FFC93C, 0 5px 0 #E0A800}
 #board{position:absolute; inset:0}
 .cd{position:absolute; padding:0; background:none; perspective:900px}
 .cd .in{position:absolute; inset:0; transform-style:preserve-3d; transition:transform .32s ease}
@@ -61,14 +85,21 @@ button{font-family:var(--font); border:0; cursor:pointer; touch-action:manipulat
 #fx{position:absolute; left:0; top:0; width:1600px; height:1000px; pointer-events:none; z-index:950}
 #win{position:absolute; left:160px; top:18px; width:1280px; height:964px; border-radius:48px; background:rgba(255,248,236,.9); display:none; flex-direction:column; align-items:center; justify-content:center; gap:20px; z-index:960}
 #win.on{display:flex}
-#win .big{width:300px; height:300px; animation:pop .7s cubic-bezier(.2,1.6,.4,1) both}
-#win .msg{font-size:90px; color:#FF7A3D; text-shadow:0 5px 0 #fff; animation:pop .7s .15s cubic-bezier(.2,1.6,.4,1) both}
-#win .btns{display:flex; gap:40px; margin-top:20px; opacity:0; transition:opacity .4s}
+#win .big{width:200px; height:200px; animation:pop .7s cubic-bezier(.2,1.6,.4,1) both}
+#win .msg{font-size:80px; color:#FF7A3D; text-shadow:0 5px 0 #fff; animation:pop .7s .15s cubic-bezier(.2,1.6,.4,1) both}
+#win .btns{display:flex; gap:40px; margin-top:10px; opacity:0; transition:opacity .4s}
 #win .btns.on{opacity:1}
 #win .btns button{width:180px; height:130px; border-radius:40px; display:flex; align-items:center; justify-content:center; box-shadow:0 8px 0 rgba(0,0,0,.18)}
 #home2{background:#FF9A5A}
 #next{background:#4CC66A}
 @keyframes pop{0%{transform:scale(0)} 100%{transform:scale(1)}}
+#win .me{font-size:46px; color:#7A5A3A}
+#win .rank{font-size:56px; color:#E85D3A}
+#win table{border-collapse:separate; border-spacing:0 6px; font-size:36px; color:#7A5A3A; min-width:620px}
+#win td{padding:4px 22px; text-align:center; background:#fff}
+#win td:first-child{border-radius:18px 0 0 18px; color:#E0A800}
+#win td:last-child{border-radius:0 18px 18px 0; color:#B08A5E; font-size:28px}
+#win tr.new td{background:#FFE58A}
 #rotate{position:fixed; inset:0; display:none; align-items:center; justify-content:center; background:var(--bg); font-size:44px; z-index:9999; text-align:center}
 @media (orientation:portrait){#rotate{display:flex}}
 </style>
@@ -80,14 +111,27 @@ button{font-family:var(--font); border:0; cursor:pointer; touch-action:manipulat
   <section id="home" class="screen on">
     <div id="title">짝꿍 찾기</div>
     <button id="mute" aria-label="음악 켜기/끄기"><svg width="62" height="62" viewBox="0 0 24 24"><path d="M9 17.5V6l10-2.5v11.5" fill="none" stroke="#FF7A3D" stroke-width="2.4" stroke-linejoin="round"/><circle cx="6.6" cy="17.6" r="2.7" fill="#FF7A3D"/><circle cx="16.6" cy="15.1" r="2.7" fill="#FF7A3D"/><path class="x" d="M3 3 L21 21" stroke="#5A8DEF" stroke-width="2.8" stroke-linecap="round"/></svg></button>
+    <button id="dexBtn" aria-label="과일 도감"><svg viewBox="0 0 24 24"><path d="M4 5.5C4 4.7 4.7 4 5.5 4H11v16H5.5C4.7 20 4 19.3 4 18.5Z" fill="#7CC25A"/><path d="M13 4h5.5c.8 0 1.5.7 1.5 1.5v13c0 .8-.7 1.5-1.5 1.5H13Z" fill="#FF9A5A"/></svg>도감</button>
     <div id="levels"></div>
+  </section>
+  <section id="dex" class="screen">
+    <button id="dexBack" class="round" aria-label="처음으로"><svg width="58" height="58" viewBox="0 0 24 24"><path d="M14.5 5 L7.5 12 L14.5 19" fill="none" stroke="#fff" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <h1>과일 도감</h1>
+    <div id="dexGrid"></div>
+    <div id="dexBig"><img alt=""><div></div></div>
   </section>
   <section id="game" class="screen">
     <button id="back" class="round" aria-label="처음으로"><svg width="58" height="58" viewBox="0 0 24 24"><path d="M14.5 5 L7.5 12 L14.5 19" fill="none" stroke="#fff" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <button id="hint" class="round" aria-label="힌트"><svg width="64" height="64" viewBox="0 0 24 24"><path d="M12 2.5a6.5 6.5 0 0 0-3.8 11.8c.5.4.8 1 .8 1.6V17h6v-1.1c0-.6.3-1.2.8-1.6A6.5 6.5 0 0 0 12 2.5Z" fill="#fff"/><path d="M9.5 19h5M10.5 21.5h3" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg></button>
+    <div id="stats"><div><span id="tries">0</span><small>번</small></div><div><span id="clock">0:00</span><small>시간</small></div><div><span id="hints">0</span><small>힌트</small></div></div>
+    <div id="peek"><span>8</span><small>잘 봐요!</small></div>
     <div id="board"></div>
     <div id="win">
       <svg class="big" viewBox="0 0 100 100"><path d="M50 6 L62 36 L94 38 L69 58 L77 90 L50 72 L23 90 L31 58 L6 38 L38 36Z" fill="#FFD84D" stroke="#F0A800" stroke-width="5" stroke-linejoin="round"/><circle cx="41" cy="50" r="4" fill="#6A4A00"/><circle cx="59" cy="50" r="4" fill="#6A4A00"/><path d="M42 60 q8 8 16 0" stroke="#6A4A00" stroke-width="3.5" fill="none" stroke-linecap="round"/></svg>
       <div class="msg">참 잘했어요!</div>
+      <div class="me"></div>
+      <div class="rank"></div>
+      <table></table>
       <div class="btns">
         <button id="home2" aria-label="처음으로"><svg width="70" height="70" viewBox="0 0 24 24"><path d="M3 11 L12 3.5 L21 11 V20.5 H14.5 V14.5 H9.5 V20.5 H3Z" fill="#fff"/></svg></button>
         <button id="next" aria-label="한 번 더"><svg width="74" height="74" viewBox="0 0 24 24"><path d="M7 4 L19 12 L7 20Z" fill="#fff" stroke="#fff" stroke-width="2" stroke-linejoin="round"/></svg></button>
@@ -112,7 +156,7 @@ const LEAF = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><path 
 const BACK = `background:#7CC25A url("${svgSrc(LEAF)}") center/auto 60% no-repeat`;
 let PICS = [];
 const picsReady = fetch('fruits/fruits.json').then(r => r.json())
-  .then(list => { PICS = list.map(f => ({ id: f.id, src: 'fruits/' + f.id + '.webp' })); })
+  .then(list => { PICS = list.map(f => ({ id: f.id, name: f.name, src: 'fruits/' + f.id + '.webp' })); })
   .catch(() => {});
 const imgCache = {};
 const preload = src => imgCache[src] || (imgCache[src] = new Promise(ok => { const im = new Image(); im.onload = im.onerror = () => ok(im); im.src = src; }));
@@ -125,6 +169,8 @@ const store = {
 let level = Math.min(store.get('level', 0), M.LEVELS.length - 1);
 const stars = store.get('stars', []);            // level indexes finished at least once
 const hasStar = lv => stars.includes(lv);
+const records = store.get('records', {});         // { levelIndex: [{ tries, ms, hints, at }, ...] } best 5 each
+const clockText = ms => { const t = Math.floor(ms / 1000); return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); };
 
 // ---------- stage fit ----------
 // keep the game out of the clock/battery strip (iPadOS blurs whatever is drawn under it)
@@ -306,11 +352,27 @@ function buildHome() {
     b.className = 'lv';
     b.innerHTML = `<img class="pic" alt="" src="fruits/${COVER[i % COVER.length]}.webp">` +
       `<span class="g" style="grid-template-columns:repeat(${c},1fr)">${'<i></i>'.repeat(c * r)}</span>` +
-      `<span class="nm">${M.levelName(i)}</span>` + STAR.replace('<svg', `<svg class="star${hasStar(i) ? '' : ' no'}"`);
+      `<span class="nm">${M.levelName(i)}</span>` + STAR.replace('<svg', `<svg class="star${hasStar(i) ? '' : ' no'}"`) +
+      (records[i] && records[i].length ? `<span class="best">최고 ${records[i][0].tries}번 · ${clockText(records[i][0].ms)}</span>` : '');
     b.onclick = () => { level = i; store.set('level', i); sfx.tap(); startGame(); };
     lv.appendChild(b);
   });
 }
+// ---------- fruit book ----------
+function buildDex() {
+  const grid = $('#dexGrid'); grid.innerHTML = '';
+  PICS.forEach(p => {
+    const b = document.createElement('button');
+    b.className = 'dx';
+    b.innerHTML = `<img alt="" src="${p.src}"><span>${p.name}</span>`;
+    b.onclick = () => { sfx.flip(); const big = $('#dexBig'); big.querySelector('img').src = p.src; big.querySelector('div').textContent = p.name; big.classList.add('on'); };
+    grid.appendChild(b);
+  });
+}
+$('#dexBtn').onclick = () => { sfx.tap(); buildDex(); $('#dexBig').classList.remove('on'); show('dex'); };
+$('#dexBig').onclick = () => { sfx.tap(); $('#dexBig').classList.remove('on'); };
+$('#dexBack').onclick = () => { sfx.tap(); show('home'); };
+
 function show(id) { document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === id)); }
 
 // ---------- game ----------
@@ -321,10 +383,12 @@ function clearTimers() { while (timers.length) clearTimeout(timers.pop()); }
 
 function startGame() {
   clearTimers(); stopFx();
+  if (game) clearInterval(game.tick);
+  $('#peek').classList.remove('on');
   const [cols, rows] = M.LEVELS[level];
   if (PICS.length < cols * rows / 2) return;      // pictures not loaded yet
   const faces = M.deal(cols, rows, PICS.length, M.mulberry32(Date.now() >>> 0));
-  const g = { state: M.createGame(faces), cards: [], won: false };
+  const g = { state: M.createGame(faces), cards: [], won: false, peeking: false, hinting: false, hints: 0, t0: 0, ms: 0, tick: null };
   game = g;
   faces.forEach(f => preload(PICS[f].src));
   $('#win').classList.remove('on'); $('#win .btns').classList.remove('on');
@@ -338,22 +402,60 @@ function startGame() {
     board.appendChild(b);
     g.cards.push(b);
   });
+  updateStats();
+  $('#hint').disabled = false;
   show('game');
+  // big boards: show every card first, then turn them all over and start the clock
+  const peek = M.previewMs(cols, rows);
+  if (peek) {
+    g.peeking = true;
+    const box = $('#peek'), num = box.querySelector('span');
+    later(() => g.cards.forEach(c => c.classList.add('up')), 250);
+    for (let k = 0; k * 1000 < peek; k++) later(() => { num.textContent = Math.round(peek / 1000) - k; box.classList.add('on'); }, 250 + k * 1000);
+    later(() => { box.classList.remove('on'); g.cards.forEach(c => c.classList.remove('up')); sfx.flip(); }, 250 + peek);
+    later(() => { g.peeking = false; startClock(g); }, 250 + peek + 350);
+  } else startClock(g);
 }
 
+function startClock(g) {
+  g.t0 = performance.now();
+  clearInterval(g.tick);
+  g.tick = setInterval(() => { if (game !== g || g.won) return clearInterval(g.tick); g.ms = performance.now() - g.t0; updateStats(); }, 250);
+}
+function updateStats() {
+  const g = game; if (!g) return;
+  $('#tries').textContent = g.state.tries; $('#clock').textContent = clockText(g.ms); $('#hints').textContent = g.hints;
+}
+
+// hint: peek at one pair not found yet (counted, shown in the records)
+$('#hint').onclick = () => {
+  const g = game; if (!g || g.won || g.peeking || g.hinting || g.state.busy) return;
+  const pair = M.hintPair(g.state); if (pair.length < 2) return;
+  g.hinting = true; g.hints++; updateStats(); sfx.tap();
+  $('#hint').classList.remove('used'); void $('#hint').offsetWidth; $('#hint').classList.add('used');
+  const wasUp = pair.map(k => g.cards[k].classList.contains('up'));
+  pair.forEach(k => g.cards[k].classList.add('up', 'hint'));
+  later(() => {
+    pair.forEach((k, j) => { g.cards[k].classList.remove('hint'); if (!wasUp[j]) g.cards[k].classList.remove('up'); });
+    g.hinting = false;
+  }, 1200);
+};
+
 function tapCard(i) {
-  const g = game; if (!g || g.won) return;
+  const g = game; if (!g || g.won || g.peeking || g.hinting) return;
   const s = g.state, r = M.flip(s, i);
   if (r === 'ignored') return;
   const el = g.cards[i];
   el.classList.add('up');
-  sfx.flip();
+  sfx.flip(); updateStats();
   if (r === 'match') {
-    const [a, b] = [...s.matched].slice(-2);
+    const [a, b] = [...s.matched].slice(-2), progress = s.matched.size / s.faces.length;
+    const last = M.isWon(s);
+    if (last) finish(g);                          // decided now, once: later taps and timers can't finish it again
     later(() => {
       for (const k of [a, b]) { g.cards[k].classList.add('got'); burstAt(g.cards[k]); }
-      sfx.match(s.matched.size / s.faces.length);
-      if (M.isWon(s)) win();
+      sfx.match(progress);
+      if (last) celebrate();
     }, 320);
   } else if (r === 'miss') {
     const pair = s.open.slice();
@@ -371,10 +473,22 @@ function burstAt(card) {
   burst(x, y, 14);
 }
 
-function win() {
-  const g = game; g.won = true;
+// The game is done: stop the clock and keep the record (exactly once per game).
+function finish(g) {
+  if (g.won) return; g.won = true;
+  clearInterval(g.tick); g.ms = performance.now() - g.t0; updateStats();
   if (!stars.includes(level)) stars.push(level);
   store.set('stars', stars);
+  const rec = { tries: g.state.tries, ms: Math.round(g.ms), hints: g.hints, at: Date.now() };
+  const { list, rank } = M.addRecord(records[level] || [], rec);
+  records[level] = list; store.set('records', records);
+  $('#win .me').textContent = `${rec.tries}번 · ${clockText(rec.ms)}` + (rec.hints ? ` · 힌트 ${rec.hints}` : '');
+  $('#win .rank').textContent = rank === 1 && list.length > 1 ? '🏆 새 최고 기록!' : rank ? rank + '등!' : '';
+  const day = t => { const d = new Date(t); return (d.getMonth() + 1) + '/' + d.getDate(); };
+  $('#win table').innerHTML = list.map((r, k) => `<tr class="${r === rec ? 'new' : ''}"><td>${k + 1}등</td><td>${r.tries}번</td><td>${clockText(r.ms)}</td><td>${r.hints ? '힌트 ' + r.hints : ''}</td><td>${day(r.at)}</td></tr>`).join('');
+  $('#hint').disabled = true;
+}
+function celebrate() {
   later(() => {
     music.duck(2.5); sfx.win(); confetti();
     $('#win').classList.add('on');
@@ -385,8 +499,8 @@ function win() {
 $('#back').onclick = () => { sfx.tap(); goHome(); };
 $('#home2').onclick = () => { sfx.tap(); goHome(); };
 // next: one size bigger (the biggest one again at the end), same pictures
-$('#next').onclick = () => { sfx.tap(); level = Math.min(level + 1, M.LEVELS.length - 1); store.set('level', level); startGame(); };
-function goHome() { clearTimers(); stopFx(); game = null; $('#board').innerHTML = ''; buildHome(); show('home'); }
+$('#next').onclick = () => { sfx.tap(); clearInterval(game.tick); $('#peek').classList.remove('on'); level = Math.min(level + 1, M.LEVELS.length - 1); store.set('level', level); startGame(); };
+function goHome() { clearTimers(); stopFx(); if (game) clearInterval(game.tick); game = null; $('#peek').classList.remove('on'); $('#board').innerHTML = ''; buildHome(); show('home'); }
 
 // ---------- confetti & sparkles ----------
 const fx = $('#fx'); let fxCtx = null, parts = [], fxRun = false;

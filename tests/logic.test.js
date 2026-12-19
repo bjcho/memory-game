@@ -69,3 +69,44 @@ test('flip: first, miss, busy, settle, match, win', () => {
   assert.strictEqual(M.flip(g, 3), 'match');
   assert.strictEqual(M.isWon(g), true);
 });
+
+test('only the big games show the cards first: 0, 0, 6, 8 seconds', () => {
+  assert.deepStrictEqual(M.LEVELS.map(([c, r]) => M.previewMs(c, r)), [0, 0, 6000, 8000]);
+});
+
+test('tries count every second card turned, match or miss', () => {
+  const g = M.createGame([0, 1, 0, 1]);
+  assert.strictEqual(g.tries, 0);
+  M.flip(g, 0); assert.strictEqual(g.tries, 0);
+  M.flip(g, 1); assert.strictEqual(g.tries, 1);
+  M.flip(g, 2); assert.strictEqual(g.tries, 1, 'ignored while busy');
+  M.settle(g);
+  M.flip(g, 0); M.flip(g, 2); assert.strictEqual(g.tries, 2);
+});
+
+test('hint shows a pair not found yet, keeping the open card if there is one', () => {
+  const g = M.createGame([0, 1, 2, 0, 1, 2]);
+  M.flip(g, 0); M.flip(g, 3);                       // pair 0 found
+  const h = M.hintPair(g);
+  assert.strictEqual(h.length, 2);
+  assert.strictEqual(g.faces[h[0]], g.faces[h[1]]);
+  assert.ok(!g.matched.has(h[0]) && !g.matched.has(h[1]));
+  M.flip(g, 2);                                     // one card open: the hint is its partner
+  assert.deepStrictEqual(M.hintPair(g).sort(), [2, 5]);
+  M.flip(g, 5);
+  M.flip(g, 1); M.flip(g, 4);
+  assert.deepStrictEqual(M.hintPair(g), [], 'nothing left');
+});
+
+test('records: fewer tries first, then less time; top 5 kept; rank of the new one', () => {
+  let list = [];
+  const add = (tries, ms) => { const r = M.addRecord(list, { tries, ms, hints: 0, at: 0 }); list = r.list; return r.rank; };
+  assert.strictEqual(add(10, 50000), 1);
+  assert.strictEqual(add(8, 90000), 1);
+  assert.strictEqual(add(10, 40000), 2, 'same tries, faster');
+  add(12, 1000); add(15, 1000);
+  assert.strictEqual(list.length, 5);
+  assert.strictEqual(add(20, 1000), 0, 'not in the top 5');
+  assert.strictEqual(list.length, 5);
+  assert.deepStrictEqual(list.map(r => r.tries), [8, 10, 10, 12, 15]);
+});

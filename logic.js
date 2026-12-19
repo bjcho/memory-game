@@ -49,13 +49,14 @@
     return shuffleWith(pics.concat(pics), rng);
   }
 
-  function createGame(faces) { return { faces, open: [], matched: new Set(), busy: false }; }
+  function createGame(faces) { return { faces, open: [], matched: new Set(), busy: false, tries: 0 }; }
 
   // Turn card i over. 'miss' leaves both cards open and the game busy until settle().
   function flip(g, i) {
     if (g.busy || g.matched.has(i) || g.open.includes(i) || i < 0 || i >= g.faces.length) return 'ignored';
     g.open.push(i);
     if (g.open.length === 1) return 'first';
+    g.tries++;
     const [a, b] = g.open;
     if (g.faces[a] === g.faces[b]) { g.matched.add(a); g.matched.add(b); g.open = []; return 'match'; }
     g.busy = true;
@@ -65,6 +66,26 @@
   function settle(g) { g.open = []; g.busy = false; }
   const isWon = g => g.matched.size === g.faces.length;
 
-  const MG = { STAGE_W, STAGE_H, BOARD, LEVELS, fitStage, mulberry32, shuffleWith, levelName, cardRects, deal, createGame, flip, settle, isWon };
+  // How long all cards are shown face up before a game: only the big boards (36, 64 cards), a second per column.
+  const previewMs = (cols, rows) => (cols * rows >= 36 ? Math.max(cols, rows) * 1000 : 0);
+
+  // A pair not found yet, to peek at: the open card's partner if one card is open, else the first one left.
+  function hintPair(g) {
+    const left = [...g.faces.keys()].filter(i => !g.matched.has(i));
+    if (!left.length) return [];
+    const a = g.open.length === 1 ? g.open[0] : left[0];
+    return [a, left.find(i => i !== a && g.faces[i] === g.faces[a])];
+  }
+
+  // Best games per board size: fewer tries first, then less time. Returns the kept top 5 and the new game's
+  // place in it (1 = best, 0 = not in the top 5).
+  const TOP = 5;
+  function addRecord(list, rec) {
+    const all = list.concat([rec]).sort((a, b) => a.tries - b.tries || a.ms - b.ms);
+    const kept = all.slice(0, TOP);
+    return { list: kept, rank: kept.indexOf(rec) + 1 };
+  }
+
+  const MG = { STAGE_W, STAGE_H, BOARD, LEVELS, fitStage, mulberry32, shuffleWith, levelName, cardRects, deal, createGame, flip, settle, isWon, previewMs, hintPair, addRecord };
   if (typeof module === 'object' && module.exports) module.exports = MG; else root.MG = MG;
 })(this);
