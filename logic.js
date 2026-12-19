@@ -2,11 +2,12 @@
 (function (root) {
   'use strict';
   const STAGE_W = 1600, STAGE_H = 1000;                // every screen is laid out in this box
-  const BOARD = { x: 370, y: 115, w: 860, h: 860 };     // where the cards lie
+  const BOARD = { x: 160, y: 18, w: 1280, h: 964 };     // where the cards lie: all but the back button's strip
 
   // Board sizes, smallest first: [cols, rows]. Add a size here and the home screen grows a button.
   const LEVELS = [[2, 2], [4, 4], [6, 6], [8, 8]];
   const GAP = 0.08;                                     // space between cards, as a share of a card
+  const STRETCH = 1.33;                                 // cards may be this much wider than tall, to use a wide screen
 
   function fitStage(W, H) {
     const S = Math.min(W / STAGE_W, H / STAGE_H);
@@ -32,12 +33,13 @@
 
   const levelName = i => LEVELS[i][0] * LEVELS[i][1] + '장';
 
-  // Square cards, row by row, centred on the board.
+  // Cards as big as the board allows, row by row, centred; never stretched more than STRETCH either way.
   function cardRects(cols, rows) {
-    const s = Math.min(BOARD.w / (cols + (cols - 1) * GAP), BOARD.h / (rows + (rows - 1) * GAP));
-    const g = s * GAP, W = cols * s + (cols - 1) * g, H = rows * s + (rows - 1) * g;
+    let w = BOARD.w / (cols + (cols - 1) * GAP), h = BOARD.h / (rows + (rows - 1) * GAP);
+    w = Math.min(w, h * STRETCH); h = Math.min(h, w * STRETCH);
+    const gx = w * GAP, gy = h * GAP, W = cols * w + (cols - 1) * gx, H = rows * h + (rows - 1) * gy;
     const x0 = BOARD.x + (BOARD.w - W) / 2, y0 = BOARD.y + (BOARD.h - H) / 2, out = [];
-    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) out.push({ x: x0 + c * (s + g), y: y0 + r * (s + g), w: s, h: s });
+    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) out.push({ x: x0 + c * (w + gx), y: y0 + r * (h + gy), w, h });
     return out;
   }
 
