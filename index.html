@@ -1,0 +1,390 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="짝꿍 찾기">
+<meta name="theme-color" content="#FFF4E0">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<title>짝꿍 찾기</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Jua&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#FFF4E0; --ink:#5A4636; --font:"Jua","Arial Rounded MT Bold",system-ui,sans-serif; color-scheme:light}
+*{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+html,body{margin:0; height:100%; overflow:hidden; background:var(--bg); overscroll-behavior:none}
+body{position:fixed; inset:0; touch-action:none; -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; font-family:var(--font); color:var(--ink)}
+#bgdots{position:fixed; inset:0; background:radial-gradient(circle at 15% 25%, #FFF9EE 0 70px, transparent 71px), radial-gradient(circle at 85% 75%, #FFF9EE 0 100px, transparent 101px), radial-gradient(circle at 65% 12%, #FFF7E8 0 45px, transparent 46px), var(--bg)}
+#stage{position:absolute; left:0; top:0; width:1600px; height:1000px; transform-origin:0 0}
+.screen{position:absolute; inset:0; display:none}
+.screen.on{display:block}
+button{font-family:var(--font); border:0; cursor:pointer; touch-action:manipulation; color:inherit}
+
+/* home */
+#title{position:absolute; left:0; right:0; top:34px; text-align:center; font-size:96px; color:#FF7A3D; text-shadow:0 6px 0 #fff, 0 9px 0 rgba(255,122,61,.2); letter-spacing:6px}
+#mute{position:absolute; right:40px; top:40px; width:104px; height:104px; border-radius:50%; background:#fff; box-shadow:0 6px 0 #EED9B8; display:flex; align-items:center; justify-content:center}
+#mute .x{display:none}
+#mute.off .x{display:inline}
+#mute.off{background:#F1E8DA}
+#levels{position:absolute; left:0; right:0; top:250px; display:flex; justify-content:center; gap:44px}
+.lv{position:relative; width:330px; height:600px; border-radius:48px; background:#fff; box-shadow:0 10px 0 #EED9B8; display:flex; flex-direction:column; align-items:center; justify-content:space-between; padding:34px 0 26px; transition:transform .12s}
+.lv:active{transform:scale(.96)}
+.lv .pic{width:250px; height:250px; object-fit:contain}
+.lv .g{display:grid; gap:4px; width:150px; height:150px}
+.lv .g i{background:#7CC25A; border-radius:4px}
+.lv .nm{font-size:64px; color:#7A5A3A}
+.lv .star{position:absolute; right:-16px; top:-22px; width:86px; height:86px}
+.lv .star.no path{fill:#F1E8DA; stroke:#E2D2BA}
+
+/* game */
+.round{position:absolute; width:104px; height:104px; border-radius:50%; display:flex; align-items:center; justify-content:center; box-shadow:0 6px 0 rgba(0,0,0,.18); z-index:900}
+#back{left:34px; top:30px; background:#FF9A5A}
+#board{position:absolute; inset:0}
+.cd{position:absolute; padding:0; background:none; perspective:900px}
+.cd .in{position:absolute; inset:0; transform-style:preserve-3d; transition:transform .32s ease}
+.cd.up .in{transform:rotateY(180deg)}
+.cd .f,.cd .b{position:absolute; inset:0; border-radius:14%; backface-visibility:hidden; -webkit-backface-visibility:hidden}
+.cd .b{box-shadow:0 5px 0 rgba(0,0,0,.16)}
+.cd .f{transform:rotateY(180deg); background:#fff; box-shadow:0 5px 0 #EED9B8; display:flex; align-items:center; justify-content:center}
+.cd .f img{width:86%; height:86%; object-fit:contain}
+.cd.got .f{box-shadow:0 0 0 5px #8BD96A, 0 5px 0 #6FBF4E}
+.cd.got .in{animation:yay .5s ease}
+@keyframes yay{0%{transform:rotateY(180deg) scale(1)} 40%{transform:rotateY(180deg) scale(1.12)} 100%{transform:rotateY(180deg) scale(1)}}
+.cd.nope .in{animation:nope .4s ease}
+@keyframes nope{0%,100%{transform:rotateY(180deg) translateX(0)} 25%{transform:rotateY(180deg) translateX(-6%)} 75%{transform:rotateY(180deg) translateX(6%)}}
+#fx{position:absolute; left:0; top:0; width:1600px; height:1000px; pointer-events:none; z-index:950}
+#win{position:absolute; left:370px; top:115px; width:860px; height:860px; border-radius:48px; background:rgba(255,248,236,.9); display:none; flex-direction:column; align-items:center; justify-content:center; gap:20px; z-index:960}
+#win.on{display:flex}
+#win .big{width:300px; height:300px; animation:pop .7s cubic-bezier(.2,1.6,.4,1) both}
+#win .msg{font-size:90px; color:#FF7A3D; text-shadow:0 5px 0 #fff; animation:pop .7s .15s cubic-bezier(.2,1.6,.4,1) both}
+#win .btns{display:flex; gap:40px; margin-top:20px; opacity:0; transition:opacity .4s}
+#win .btns.on{opacity:1}
+#win .btns button{width:180px; height:130px; border-radius:40px; display:flex; align-items:center; justify-content:center; box-shadow:0 8px 0 rgba(0,0,0,.18)}
+#home2{background:#FF9A5A}
+#next{background:#4CC66A}
+@keyframes pop{0%{transform:scale(0)} 100%{transform:scale(1)}}
+#rotate{position:fixed; inset:0; display:none; align-items:center; justify-content:center; background:var(--bg); font-size:44px; z-index:9999; text-align:center}
+@media (orientation:portrait){#rotate{display:flex}}
+</style>
+</head>
+<body>
+<div id="bgdots"></div>
+<div id="safe" style="position:fixed;left:0;top:0;width:0;visibility:hidden;height:env(safe-area-inset-top,0px)"></div>
+<div id="stage">
+  <section id="home" class="screen on">
+    <div id="title">짝꿍 찾기</div>
+    <button id="mute" aria-label="음악 켜기/끄기"><svg width="62" height="62" viewBox="0 0 24 24"><path d="M9 17.5V6l10-2.5v11.5" fill="none" stroke="#FF7A3D" stroke-width="2.4" stroke-linejoin="round"/><circle cx="6.6" cy="17.6" r="2.7" fill="#FF7A3D"/><circle cx="16.6" cy="15.1" r="2.7" fill="#FF7A3D"/><path class="x" d="M3 3 L21 21" stroke="#5A8DEF" stroke-width="2.8" stroke-linecap="round"/></svg></button>
+    <div id="levels"></div>
+  </section>
+  <section id="game" class="screen">
+    <button id="back" class="round" aria-label="처음으로"><svg width="58" height="58" viewBox="0 0 24 24"><path d="M14.5 5 L7.5 12 L14.5 19" fill="none" stroke="#fff" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <div id="board"></div>
+    <div id="win">
+      <svg class="big" viewBox="0 0 100 100"><path d="M50 6 L62 36 L94 38 L69 58 L77 90 L50 72 L23 90 L31 58 L6 38 L38 36Z" fill="#FFD84D" stroke="#F0A800" stroke-width="5" stroke-linejoin="round"/><circle cx="41" cy="50" r="4" fill="#6A4A00"/><circle cx="59" cy="50" r="4" fill="#6A4A00"/><path d="M42 60 q8 8 16 0" stroke="#6A4A00" stroke-width="3.5" fill="none" stroke-linecap="round"/></svg>
+      <div class="msg">참 잘했어요!</div>
+      <div class="btns">
+        <button id="home2" aria-label="처음으로"><svg width="70" height="70" viewBox="0 0 24 24"><path d="M3 11 L12 3.5 L21 11 V20.5 H14.5 V14.5 H9.5 V20.5 H3Z" fill="#fff"/></svg></button>
+        <button id="next" aria-label="한 번 더"><svg width="74" height="74" viewBox="0 0 24 24"><path d="M7 4 L19 12 L7 20Z" fill="#fff" stroke="#fff" stroke-width="2" stroke-linejoin="round"/></svg></button>
+      </div>
+    </div>
+  </section>
+  <canvas id="fx"></canvas>
+</div>
+<div id="rotate">태블릿을 옆으로 눕혀 주세요 ↻</div>
+
+<script src="logic.js"></script>
+<script>
+'use strict';
+const M = window.MG, $ = s => document.querySelector(s);
+const stage = $('#stage');
+const STAR = '<svg viewBox="0 0 100 100"><path d="M50 6 L62 36 L94 38 L69 58 L77 90 L50 72 L23 90 L31 58 L6 38 L38 36Z" fill="#FFD84D" stroke="#F0A800" stroke-width="6" stroke-linejoin="round"/></svg>';
+
+// ---------- pictures ----------
+// The child's fruit and vegetable drawings (fruits/fruits.json), and the look of the card backs.
+const svgSrc = svg => 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+const LEAF = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><path d="M10 30 C10 16 20 8 32 8 C32 20 24 30 10 30Z" fill="#fff" opacity=".6"/><path d="M10 30 L24 16" stroke="#7CC25A" stroke-width="2"/></svg>';
+const BACK = `background:#7CC25A url("${svgSrc(LEAF)}") center/58% no-repeat`;
+let PICS = [];
+const picsReady = fetch('fruits/fruits.json').then(r => r.json())
+  .then(list => { PICS = list.map(f => ({ id: f.id, src: 'fruits/' + f.id + '.webp' })); })
+  .catch(() => {});
+const imgCache = {};
+const preload = src => imgCache[src] || (imgCache[src] = new Promise(ok => { const im = new Image(); im.onload = im.onerror = () => ok(im); im.src = src; }));
+
+// ---------- saved progress ----------
+const store = {
+  get(k, d) { try { const v = localStorage.getItem('memory.' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem('memory.' + k, JSON.stringify(v)); } catch (e) {} },
+};
+let level = Math.min(store.get('level', 0), M.LEVELS.length - 1);
+const stars = store.get('stars', []);            // level indexes finished at least once
+const hasStar = lv => stars.includes(lv);
+
+// ---------- stage fit ----------
+// keep the game out of the clock/battery strip (iPadOS blurs whatever is drawn under it)
+const safeTop = () => Math.max(0, $('#safe').getBoundingClientRect().height || 0);
+function fitScreen() { const t = safeTop(), f = M.fitStage(innerWidth, innerHeight - t); f.y += t; return f; }
+let fit = fitScreen();
+const res = () => Math.min(3, fit.S * (window.devicePixelRatio || 1));
+function layout() {
+  fit = fitScreen();
+  stage.style.transform = `translate(${fit.x}px,${fit.y}px) scale(${fit.S})`;
+  sizeFx();
+}
+addEventListener('resize', () => requestAnimationFrame(layout));
+
+// ---------- sound ----------
+let ac = null;
+// iPadOS 16.4+: play like a music app, so sound is heard even when the iPad is on silent.
+try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
+function ctx() {
+  if (!ac) { const C = window.AudioContext || window.webkitAudioContext; if (C) ac = new C(); }
+  return ac;
+}
+function audio() {
+  ctx();
+  if (ac && ac.state !== 'running') {
+    ac.resume();
+    // older iOS only wakes the audio once something is actually played inside a touch
+    try { const s = ac.createBufferSource(); s.buffer = ac.createBuffer(1, 1, 22050); s.connect(ac.destination); s.start(0); } catch (e) {}
+  }
+  return ac;
+}
+function tone(freq, t0, dur, type = 'sine', vol = 0.25, slide = 0, dest = null, at = null) {
+  const a = audio(); if (!a) return;
+  const t = at != null ? at : a.currentTime + t0, o = a.createOscillator(), g = a.createGain();
+  o.type = type; o.frequency.setValueAtTime(freq, t);
+  if (slide) o.frequency.exponentialRampToValueAtTime(freq * slide, t + dur);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g).connect(dest || a.destination); o.start(t); o.stop(t + dur + 0.05);
+}
+
+// Background music: audio/bgm.mp3 when it is there (listed in audio/sounds.json), else a little synth tune.
+const music = (() => {
+  const _ = null;
+  const MEL = [
+    72, _, 76, 79, 77, 76, 74, _,   71, _, 74, 79, 77, 74, 71, _,
+    72, _, 76, 81, 79, 76, 72, _,   77, 76, 74, 72, 74, _, 67, _,
+  ];
+  const ROOT = [48, 43, 45, 41];
+  const E = 60 / 116 / 2;
+  const hz = m => 440 * Math.pow(2, (m - 69) / 12);
+  const VOL = 0.35;
+  let on = store.get('music', true), timer = null, bus = null, next = 0, step = 0, src = null;
+  function play(i, t) {
+    const m = MEL[i];
+    if (m != null) tone(hz(m), 0, E * 1.8, 'triangle', 0.22, 0, bus, t);
+    const r = ROOT[i >> 3], k = i & 7;
+    if (k === 0 || k === 4) tone(hz(k === 0 ? r : r + 7), 0, E * 1.6, 'sine', 0.26, 0, bus, t);
+  }
+  function tick() { while (next < ac.currentTime + 0.3) { play(step, next); step = (step + 1) % MEL.length; next += E; } }
+  function start() {
+    const a = audio(); if (!a || !on || timer || src || document.hidden) return;
+    if (!bus) { bus = a.createGain(); bus.gain.value = VOL; bus.connect(a.destination); }
+    if (files.bgm) { src = a.createBufferSource(); src.buffer = files.bgm; src.loop = true; src.connect(bus); src.start(); return; }
+    if (bgmLoading) return;                        // the file is on its way: wait for it rather than start the synth
+    next = a.currentTime + 0.15; timer = setInterval(tick, 90); tick();
+  }
+  function stop() { clearInterval(timer); timer = null; if (src) { try { src.stop(); } catch (e) {} src = null; } }
+  function fileReady() { stop(); start(); }
+  // softer while the "well done" fanfare plays
+  function duck(sec) {
+    if (!bus) return; const t = ac.currentTime;
+    bus.gain.cancelScheduledValues(t); bus.gain.setTargetAtTime(0.06, t, 0.05); bus.gain.setTargetAtTime(VOL, t + sec, 0.4);
+  }
+  function toggle() { on = !on; store.set('music', on); on ? start() : stop(); return on; }
+  return { start, stop, duck, toggle, fileReady, get on() { return on; } };
+})();
+document.addEventListener('visibilitychange', () => (document.hidden ? music.stop() : music.start()));
+
+// Always full screen: the home-screen app already is; in a browser, the first touch asks for it.
+const standalone = matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches || navigator.standalone;
+function goFullscreen() {
+  if (standalone || document.fullscreenElement || document.webkitFullscreenElement) return;
+  const el = document.documentElement, req = el.requestFullscreen || el.webkitRequestFullscreen;
+  if (req) { try { const p = req.call(el); if (p && p.catch) p.catch(() => {}); } catch (e) {} }
+}
+// Sound files (optional, listed in audio/sounds.json): bgm, flip, match, win. A missing one uses the synth.
+const files = {};
+let bgmLoading = false;
+function loadSound(name) {
+  if (name === 'bgm') bgmLoading = true;
+  return fetch('audio/' + name + '.mp3')
+    .then(r => (r.ok ? r.arrayBuffer() : null))
+    .then(b => b && new Promise((ok, bad) => ctx().decodeAudioData(b, ok, bad)))
+    .then(buf => { if (buf) files[name] = buf; })
+    .catch(() => {})
+    .then(() => { if (name === 'bgm') { bgmLoading = false; music.fileReady(); } });
+}
+function playFile(name, vol = 1) {
+  const a = audio(); if (!a || !files[name]) return false;
+  const s = a.createBufferSource(), g = a.createGain();
+  s.buffer = files[name]; g.gain.value = vol; s.connect(g).connect(a.destination); s.start();
+  return true;
+}
+const sfx = {
+  tap() { tone(620, 0, 0.08, 'sine', 0.16, 1.3); },
+  flip() { if (playFile('flip')) return; tone(440, 0, 0.1, 'triangle', 0.18, 1.5); },
+  // a pair found: a chime that climbs as the board fills up
+  match(progress = 0) {
+    if (playFile('match')) return;
+    const base = 523 * Math.pow(2, Math.round(progress * 7) / 12);
+    tone(base, 0.05, 0.16, 'triangle', 0.36); tone(base * 1.25, 0.12, 0.18, 'triangle', 0.32); tone(base * 1.5, 0.19, 0.35, 'sine', 0.24);
+  },
+  miss() { tone(392, 0, 0.14, 'sine', 0.13); tone(330, 0.12, 0.2, 'sine', 0.12); },
+  win() { if (playFile('win')) return; [523, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.13, 0.3, 'triangle', 0.3)); [523, 659, 784].forEach(f => tone(f, 0.6, 0.9, 'sine', 0.16)); },
+};
+// iPad Safari only allows sound and full screen from the end of a touch, so try on every kind of touch event.
+function wake() { audio(); music.start(); goFullscreen(); }
+for (const ev of ['pointerdown', 'pointerup', 'touchend', 'click']) addEventListener(ev, wake, { passive: true, capture: true });
+
+// ---------- home ----------
+// Home: one big card per board size; touching it starts that game. A star marks sizes already finished.
+const COVER = ['apple', 'strawberry', 'banana', 'grape'];
+function buildHome() {
+  const lv = $('#levels'); lv.innerHTML = '';
+  M.LEVELS.forEach(([c, r], i) => {
+    const b = document.createElement('button');
+    b.className = 'lv';
+    b.innerHTML = `<img class="pic" alt="" src="fruits/${COVER[i % COVER.length]}.webp">` +
+      `<span class="g" style="grid-template-columns:repeat(${c},1fr)">${'<i></i>'.repeat(c * r)}</span>` +
+      `<span class="nm">${M.levelName(i)}</span>` + STAR.replace('<svg', `<svg class="star${hasStar(i) ? '' : ' no'}"`);
+    b.onclick = () => { level = i; store.set('level', i); sfx.tap(); startGame(); };
+    lv.appendChild(b);
+  });
+}
+function show(id) { document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === id)); }
+
+// ---------- game ----------
+let game = null;
+const timers = [];
+const later = (fn, ms) => timers.push(setTimeout(fn, ms));
+function clearTimers() { while (timers.length) clearTimeout(timers.pop()); }
+
+function startGame() {
+  clearTimers(); stopFx();
+  const [cols, rows] = M.LEVELS[level];
+  if (PICS.length < cols * rows / 2) return;      // pictures not loaded yet
+  const faces = M.deal(cols, rows, PICS.length, M.mulberry32(Date.now() >>> 0));
+  const g = { state: M.createGame(faces), cards: [], won: false };
+  game = g;
+  faces.forEach(f => preload(PICS[f].src));
+  $('#win').classList.remove('on'); $('#win .btns').classList.remove('on');
+  const board = $('#board'); board.innerHTML = '';
+  M.cardRects(cols, rows).forEach((r, i) => {
+    const b = document.createElement('button');
+    b.className = 'cd';
+    b.style.cssText = `left:${r.x}px; top:${r.y}px; width:${r.w}px; height:${r.h}px`;
+    b.innerHTML = `<div class="in"><div class="b" style='${BACK}'></div><div class="f"><img alt="" draggable="false" src="${PICS[faces[i]].src}"></div></div>`;
+    b.addEventListener('pointerdown', e => { e.preventDefault(); tapCard(i); });
+    board.appendChild(b);
+    g.cards.push(b);
+  });
+  show('game');
+}
+
+function tapCard(i) {
+  const g = game; if (!g || g.won) return;
+  const s = g.state, r = M.flip(s, i);
+  if (r === 'ignored') return;
+  const el = g.cards[i];
+  el.classList.add('up');
+  sfx.flip();
+  if (r === 'match') {
+    const [a, b] = [...s.matched].slice(-2);
+    later(() => {
+      for (const k of [a, b]) { g.cards[k].classList.add('got'); burstAt(g.cards[k]); }
+      sfx.match(s.matched.size / s.faces.length);
+      if (M.isWon(s)) win();
+    }, 320);
+  } else if (r === 'miss') {
+    const pair = s.open.slice();
+    later(() => { sfx.miss(); pair.forEach(k => g.cards[k].classList.add('nope')); }, 450);
+    later(() => {
+      if (game !== g) return;
+      pair.forEach(k => g.cards[k].classList.remove('up', 'nope'));
+      M.settle(s);
+    }, 1100);
+  }
+}
+
+function burstAt(card) {
+  const x = parseFloat(card.style.left) + parseFloat(card.style.width) / 2, y = parseFloat(card.style.top) + parseFloat(card.style.height) / 2;
+  burst(x, y, 14);
+}
+
+function win() {
+  const g = game; g.won = true;
+  if (!stars.includes(level)) stars.push(level);
+  store.set('stars', stars);
+  later(() => {
+    music.duck(2.5); sfx.win(); confetti();
+    $('#win').classList.add('on');
+    later(() => $('#win .btns').classList.add('on'), 1300);
+  }, 700);
+}
+
+$('#back').onclick = () => { sfx.tap(); goHome(); };
+$('#home2').onclick = () => { sfx.tap(); goHome(); };
+// next: one size bigger (the biggest one again at the end), same pictures
+$('#next').onclick = () => { sfx.tap(); level = Math.min(level + 1, M.LEVELS.length - 1); store.set('level', level); startGame(); };
+function goHome() { clearTimers(); stopFx(); game = null; $('#board').innerHTML = ''; buildHome(); show('home'); }
+
+// ---------- confetti & sparkles ----------
+const fx = $('#fx'); let fxCtx = null, parts = [], fxRun = false;
+function sizeFx() {
+  const R = res();
+  fx.width = Math.round(M.STAGE_W * R); fx.height = Math.round(M.STAGE_H * R);
+  fxCtx = fx.getContext('2d'); fxCtx.setTransform(R, 0, 0, R, 0, 0);
+}
+const COLORS = ['#FF5A7A', '#FFC93C', '#4CC66A', '#5B8DEF', '#B07CFF', '#FF9F43'];
+function burst(x, y, n) {
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * Math.PI * 2, v = 4 + Math.random() * 6;
+    parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 2, g: 0.25, s: 8 + Math.random() * 8, rot: 0, vr: 0, life: 40 + Math.random() * 20, round: true, c: COLORS[i % COLORS.length] });
+  }
+  runFx();
+}
+function confetti() {
+  for (let i = 0; i < 160; i++) {
+    parts.push({ x: Math.random() * M.STAGE_W, y: -30 - Math.random() * 600, vx: (Math.random() - 0.5) * 3, vy: 3 + Math.random() * 4, g: 0.05, s: 14 + Math.random() * 12,
+      rot: Math.random() * 6, vr: (Math.random() - 0.5) * 0.3, life: 260, round: false, c: COLORS[i % COLORS.length] });
+  }
+  runFx();
+}
+function runFx() {
+  if (fxRun) return; fxRun = true;
+  const step = () => {
+    fxCtx.clearRect(0, 0, M.STAGE_W, M.STAGE_H);
+    parts = parts.filter(q => q.life-- > 0 && q.y < M.STAGE_H + 40);
+    for (const q of parts) {
+      q.vy += q.g; q.x += q.vx; q.y += q.vy; q.rot += q.vr;
+      fxCtx.globalAlpha = Math.min(1, q.life / 20); fxCtx.fillStyle = q.c;
+      if (q.round) { fxCtx.beginPath(); fxCtx.arc(q.x, q.y, q.s / 2, 0, 7); fxCtx.fill(); }
+      else { fxCtx.save(); fxCtx.translate(q.x, q.y); fxCtx.rotate(q.rot); fxCtx.fillRect(-q.s / 2, -q.s / 4, q.s, q.s / 2); fxCtx.restore(); }
+    }
+    fxCtx.globalAlpha = 1;
+    if (parts.length) requestAnimationFrame(step); else { fxCtx.clearRect(0, 0, M.STAGE_W, M.STAGE_H); fxRun = false; }
+  };
+  requestAnimationFrame(step);
+}
+function stopFx() { parts = []; }
+
+// ---------- start ----------
+fetch('audio/sounds.json').then(r => (r.ok ? r.json() : [])).then(list => list.forEach(loadSound)).catch(() => {});
+const muteBtn = $('#mute');
+muteBtn.classList.toggle('off', !music.on);
+muteBtn.onclick = () => { muteBtn.classList.toggle('off', !music.toggle()); };
+layout();
+buildHome();
+picsReady.then(buildHome);
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js');
+</script>
+</body>
+</html>

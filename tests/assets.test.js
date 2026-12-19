@@ -15,15 +15,32 @@ test('32 fruit and vegetable pictures, all present, no repeats', () => {
   }
 });
 
-test('32 animal pictures, each a complete svg, no repeats', () => {
-  global.window = {};
-  require('../art.js');
-  const A = global.window.MGART.ANIMALS;
-  assert.strictEqual(A.length, 32);
-  assert.strictEqual(new Set(A.map(a => a.id)).size, 32);
-  for (const a of A) {
-    assert.ok(a.name, a.id + ' has a name');
-    assert.match(a.svg, /^<svg[^>]*viewBox="0 0 400 400"/);
-    assert.ok(a.svg.trim().endsWith('</svg>'), a.id);
-  }
+const vm = require('node:vm');
+const read = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
+function shell() {
+  const ctx = { self: { addEventListener() {} } };
+  vm.runInNewContext(read('sw.js') + ';this.SHELL=SHELL;this.VERSION=VERSION;', ctx);
+  return ctx;
+}
+
+test('every file in the offline list exists', () => {
+  for (const f of shell().SHELL) if (f !== './') assert.ok(fs.existsSync(path.join(ROOT, f)), f);
+});
+
+test('every script, icon, picture and sound the game uses is kept for offline play', () => {
+  const html = read('index.html'), list = shell().SHELL;
+  const used = [...html.matchAll(/(?:src|href)="([^"#:]+\.(?:js|png|webmanifest))"/g)].map(m => './' + m[1]);
+  assert.ok(used.length >= 4);
+  for (const u of used) assert.ok(list.includes(u), u + ' is cached');
+  const fruits = JSON.parse(read('fruits/fruits.json'));
+  assert.ok(list.includes('./fruits/fruits.json'));
+  for (const f of fruits) assert.ok(list.includes('./fruits/' + f.id + '.webp'), f.id + ' is cached');
+  for (const s of JSON.parse(read('audio/sounds.json'))) assert.ok(list.includes('./audio/' + s + '.mp3'), s + ' is cached');
+  assert.ok(list.includes('./audio/sounds.json'));
+});
+
+test('manifest: landscape, icons exist', () => {
+  const m = JSON.parse(read('manifest.webmanifest'));
+  for (const i of m.icons) assert.ok(fs.existsSync(path.join(ROOT, i.src)), i.src);
+  assert.strictEqual(m.orientation, 'landscape');
 });
