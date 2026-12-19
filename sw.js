@@ -18,6 +18,8 @@ self.addEventListener('fetch', e => {
   const req = e.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
+  // Music is streamed by <audio>, which asks for byte ranges; Safari only plays a 206 answer, so slice the cached file.
+  if (req.headers.get('range')) { e.respondWith(rangeFromCache(req)); return; }
   // The game page: try the network first so updates show up, fall back to the cache offline.
   if (req.mode === 'navigate') {
     e.respondWith(fetch(req).then(res => { const copy = res.clone(); caches.open(VERSION).then(c => c.put('./index.html', copy)); return res; }).catch(() => caches.match('./index.html')));
@@ -34,3 +36,18 @@ self.addEventListener('fetch', e => {
     return hit || net;
   }));
 });
+
+async function rangeFromCache(req) {
+  let res = await caches.match(req.url, { ignoreSearch: true });
+  if (!res) {
+    try { res = await fetch(req.url); if (res.ok) { const copy = res.clone(); caches.open(VERSION).then(c => c.put(req.url, copy)); } } catch (e) { return fetch(req); }
+  }
+  const buf = await res.arrayBuffer(), size = buf.byteLength;
+  const m = /bytes=(\d*)-(\d*)/.exec(req.headers.get('range')) || [];
+  let start = m[1] ? +m[1] : 0, end = m[2] ? +m[2] : size - 1;
+  if (!m[1] && m[2]) { start = size - +m[2]; end = size - 1; }
+  end = Math.min(end, size - 1);
+  return new Response(buf.slice(start, end + 1), { status: 206, headers: {
+    'Content-Type': res.headers.get('Content-Type') || 'audio/mpeg',
+    'Content-Range': `bytes ${start}-${end}/${size}`, 'Content-Length': String(end - start + 1), 'Accept-Ranges': 'bytes' } });
+}

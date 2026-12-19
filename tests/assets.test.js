@@ -44,3 +44,19 @@ test('manifest: landscape, icons exist', () => {
   for (const i of m.icons) assert.ok(fs.existsSync(path.join(ROOT, i.src)), i.src);
   assert.strictEqual(m.orientation, 'landscape');
 });
+
+test('music byte ranges are answered from the cache with 206', async () => {
+  const body = new Uint8Array(100).map((_, i) => i);
+  const ctx = { self: { addEventListener() {} }, Response, URL,
+    caches: { match: async () => new Response(body, { headers: { 'Content-Type': 'audio/mpeg' } }), open: async () => ({ put() {} }) } };
+  vm.runInNewContext(read('sw.js') + ';this.rangeFromCache=rangeFromCache;', ctx);
+  const ask = async range => ctx.rangeFromCache({ url: 'x/audio/bgm.mp3', headers: new Map([['range', range]]) });
+  let r = await ask('bytes=10-19');
+  assert.strictEqual(r.status, 206);
+  assert.strictEqual(r.headers.get('Content-Range'), 'bytes 10-19/100');
+  assert.deepStrictEqual([...new Uint8Array(await r.arrayBuffer())], [10, 11, 12, 13, 14, 15, 16, 17, 18, 19]);
+  r = await ask('bytes=90-');
+  assert.strictEqual(r.headers.get('Content-Range'), 'bytes 90-99/100');
+  r = await ask('bytes=0-1000');
+  assert.strictEqual(r.headers.get('Content-Range'), 'bytes 0-99/100');
+});

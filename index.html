@@ -176,7 +176,7 @@ const music = (() => {
   const E = 60 / 116 / 2;
   const hz = m => 440 * Math.pow(2, (m - 69) / 12);
   const VOL = 0.35;
-  let on = store.get('music', true), timer = null, bus = null, next = 0, step = 0, src = null;
+  let on = store.get('music', true), timer = null, bus = null, next = 0, step = 0, src = null, playing = false;
   function play(i, t) {
     const m = MEL[i];
     if (m != null) tone(hz(m), 0, E * 1.8, 'triangle', 0.22, 0, bus, t);
@@ -185,14 +185,18 @@ const music = (() => {
   }
   function tick() { while (next < ac.currentTime + 0.3) { play(step, next); step = (step + 1) % MEL.length; next += E; } }
   function start() {
-    const a = audio(); if (!a || !on || timer || src || document.hidden) return;
+    const a = audio(); if (!a || !on || timer || playing || document.hidden) return;
     if (!bus) { bus = a.createGain(); bus.gain.value = VOL; bus.connect(a.destination); }
-    if (files.bgm) { src = a.createBufferSource(); src.buffer = files.bgm; src.loop = true; src.connect(bus); src.start(); return; }
-    if (bgmLoading) return;                        // the file is on its way: wait for it rather than start the synth
+    if (bgm) {
+      // streamed, not decoded: a whole song decoded would take 100 MB+ on the tablet
+      if (!src) { src = a.createMediaElementSource(bgm); src.connect(bus); }
+      const p = bgm.play(); if (p && p.catch) p.catch(() => {});
+      playing = true; return;
+    }
     next = a.currentTime + 0.15; timer = setInterval(tick, 90); tick();
   }
-  function stop() { clearInterval(timer); timer = null; if (src) { try { src.stop(); } catch (e) {} src = null; } }
-  function fileReady() { stop(); start(); }
+  function stop() { clearInterval(timer); timer = null; if (bgm) bgm.pause(); playing = false; }
+  function fileReady() { const was = playing || timer; stop(); if (was) start(); }
   // softer while the "well done" fanfare plays
   function duck(sec) {
     if (!bus) return; const t = ac.currentTime;
@@ -211,16 +215,21 @@ function goFullscreen() {
   if (req) { try { const p = req.call(el); if (p && p.catch) p.catch(() => {}); } catch (e) {} }
 }
 // Sound files (optional, listed in audio/sounds.json): bgm, flip, match, win. A missing one uses the synth.
+// bgm is streamed by an <audio> element; the short sounds are decoded so they play instantly.
 const files = {};
-let bgmLoading = false;
+let bgm = null;
 function loadSound(name) {
-  if (name === 'bgm') bgmLoading = true;
+  if (name === 'bgm') {
+    bgm = new Audio('audio/bgm.mp3'); bgm.loop = true; bgm.preload = 'auto';
+    bgm.addEventListener('error', () => { bgm = null; music.fileReady(); });
+    music.fileReady();
+    return;
+  }
   return fetch('audio/' + name + '.mp3')
     .then(r => (r.ok ? r.arrayBuffer() : null))
     .then(b => b && new Promise((ok, bad) => ctx().decodeAudioData(b, ok, bad)))
     .then(buf => { if (buf) files[name] = buf; })
-    .catch(() => {})
-    .then(() => { if (name === 'bgm') { bgmLoading = false; music.fileReady(); } });
+    .catch(() => {});
 }
 function playFile(name, vol = 1) {
   const a = audio(); if (!a || !files[name]) return false;
