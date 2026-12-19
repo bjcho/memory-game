@@ -50,5 +50,81 @@
  {
   "id": "grape",
   "name": "포도"
+ },
+ {
+  "id": "peach",
+  "name": "복숭아"
+ },
+ {
+  "id": "pear",
+  "name": "배"
+ },
+ {
+  "id": "pineapple",
+  "name": "파인애플"
+ },
+ {
+  "id": "kiwi",
+  "name": "키위"
+ },
+ {
+  "id": "lemon",
+  "name": "레몬"
+ },
+ {
+  "id": "melon",
+  "name": "멜론"
+ },
+ {
+  "id": "blueberry",
+  "name": "블루베리"
+ },
+ {
+  "id": "persimmon",
+  "name": "감"
+ },
+ {
+  "id": "mango",
+  "name": "망고"
+ },
+ {
+  "id": "pomegranate",
+  "name": "석류"
+ },
+ {
+  "id": "broccoli",
+  "name": "브로콜리"
+ },
+ {
+  "id": "corn",
+  "name": "옥수수"
+ },
+ {
+  "id": "onion",
+  "name": "양파"
+ },
+ {
+  "id": "potato",
+  "name": "감자"
+ },
+ {
+  "id": "mushroom",
+  "name": "버섯"
+ },
+ {
+  "id": "paprika",
+  "name": "파프리카"
+ },
+ {
+  "id": "radish",
+  "name": "무"
+ },
+ {
+  "id": "cabbage",
+  "name": "배추"
+ },
+ {
+  "id": "garlic",
+  "name": "마늘"
  }
 ]
