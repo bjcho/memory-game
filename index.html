@@ -32,16 +32,18 @@ button{font-family:var(--font); border:0; cursor:pointer; touch-action:manipulat
 #mute .x{display:none}
 #mute.off .x{display:inline}
 #mute.off{background:#F1E8DA}
-#levels{position:absolute; left:0; right:0; top:250px; display:flex; justify-content:center; gap:44px}
-.lv{position:relative; width:330px; height:600px; border-radius:48px; background:#fff; box-shadow:0 10px 0 #EED9B8; display:flex; flex-direction:column; align-items:center; justify-content:space-between; padding:34px 0 26px; transition:transform .12s}
+#levels{position:absolute; left:70px; right:70px; top:178px; display:grid; grid-template-columns:repeat(6, 1fr); gap:34px 30px}
+.lv{position:relative; height:372px; border-radius:40px; background:#fff; box-shadow:0 9px 0 #EED9B8; display:flex; flex-direction:column; align-items:center; padding:20px 0 0; transition:transform .12s}
+.lv.hard{background:#FFF9EE}
 .lv:active{transform:scale(.96)}
-.lv .pic{width:250px; height:250px; object-fit:contain}
-.lv .g{display:grid; gap:4px; width:150px; height:150px}
-.lv .g i{background:#7CC25A; border-radius:4px}
-.lv .nm{font-size:64px; color:#7A5A3A}
-.lv .star{position:absolute; right:-16px; top:-22px; width:86px; height:86px}
+.lv .pic{width:130px; height:130px; object-fit:contain}
+.lv .gw{height:118px; width:150px; display:flex; align-items:center; justify-content:center}
+.lv .g{display:grid; gap:3px}
+.lv .g i{background:#7CC25A; border-radius:3px}
+.lv .nm{font-size:54px; color:#7A5A3A; line-height:1.1; margin-top:2px}
+.lv .star{position:absolute; right:-14px; top:-18px; width:70px; height:70px}
 .lv .star.no path{fill:#F1E8DA; stroke:#E2D2BA}
-.lv .best{position:absolute; left:0; right:0; bottom:-58px; font-size:34px; color:#B08A5E; text-align:center}
+.lv .best{font-size:25px; color:#B08A5E; white-space:nowrap}
 #dexBtn{position:absolute; left:40px; top:40px; height:104px; padding:0 30px 0 22px; border-radius:52px; background:#fff; box-shadow:0 6px 0 #EED9B8; display:flex; align-items:center; gap:10px; font-size:44px; color:#7A5A3A}
 #dexBtn svg{width:64px; height:64px}
 
@@ -166,10 +168,16 @@ const store = {
   get(k, d) { try { const v = localStorage.getItem('memory.' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem('memory.' + k, JSON.stringify(v)); } catch (e) {} },
 };
+// Saved by board size ('4x4'), so adding levels never mixes them up. The first version saved by index: move that over once.
+if (store.get('done', null) === null) {
+  const m = M.migrate(store.get('stars', []), store.get('records', {}));
+  store.set('done', m.done); store.set('best', m.best);
+  const old = store.get('level', 0); store.set('level', Math.max(0, M.LEVELS.findIndex(([c, r]) => c === [2, 4, 6, 8][old] && r === c)));
+}
 let level = Math.min(store.get('level', 0), M.LEVELS.length - 1);
-const stars = store.get('stars', []);            // level indexes finished at least once
-const hasStar = lv => stars.includes(lv);
-const records = store.get('records', {});         // { levelIndex: [{ tries, ms, hints, at }, ...] } best 5 each
+const stars = store.get('done', []);              // sizes ('4x4') finished at least once
+const hasStar = lv => stars.includes(M.levelKey(lv));
+const records = store.get('best', {});            // { '4x4': [{ tries, ms, hints, at }, ...] } best 5 each
 const clockText = ms => { const t = Math.floor(ms / 1000); return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); };
 
 // ---------- stage fit ----------
@@ -344,16 +352,17 @@ for (const ev of ['touchend', 'pointerup', 'click']) addEventListener(ev, unlock
 
 // ---------- home ----------
 // Home: one big card per board size; touching it starts that game. A star marks sizes already finished.
-const COVER = ['apple', 'strawberry', 'banana', 'grape'];
+const COVER = ['apple', 'strawberry', 'banana', 'cherry', 'tangerine', 'watermelon', 'grape', 'carrot', 'tomato', 'eggplant', 'pumpkin', 'sweetpotato'];
 function buildHome() {
   const lv = $('#levels'); lv.innerHTML = '';
   M.LEVELS.forEach(([c, r], i) => {
     const b = document.createElement('button');
-    b.className = 'lv';
+    b.className = 'lv' + (i >= M.LEVELS.length / 2 ? ' hard' : '');
+    const cell = Math.min(118 / r, 150 / c) - 3, best = records[M.levelKey(i)];
     b.innerHTML = `<img class="pic" alt="" src="fruits/${COVER[i % COVER.length]}.webp">` +
-      `<span class="g" style="grid-template-columns:repeat(${c},1fr)">${'<i></i>'.repeat(c * r)}</span>` +
+      `<span class="gw"><span class="g" style="grid-template-columns:repeat(${c},${cell}px); grid-auto-rows:${cell}px">${'<i></i>'.repeat(c * r)}</span></span>` +
       `<span class="nm">${M.levelName(i)}</span>` + STAR.replace('<svg', `<svg class="star${hasStar(i) ? '' : ' no'}"`) +
-      (records[i] && records[i].length ? `<span class="best">최고 ${records[i][0].tries}번 · ${clockText(records[i][0].ms)}</span>` : '');
+      (best && best.length ? `<span class="best">최고 ${best[0].tries}번 · ${clockText(best[0].ms)}</span>` : '');
     b.onclick = () => { level = i; store.set('level', i); sfx.tap(); startGame(); };
     lv.appendChild(b);
   });
@@ -477,11 +486,12 @@ function burstAt(card) {
 function finish(g) {
   if (g.won) return; g.won = true;
   clearInterval(g.tick); g.ms = performance.now() - g.t0; updateStats();
-  if (!stars.includes(level)) stars.push(level);
-  store.set('stars', stars);
+  const key = M.levelKey(level);
+  if (!stars.includes(key)) stars.push(key);
+  store.set('done', stars);
   const rec = { tries: g.state.tries, ms: Math.round(g.ms), hints: g.hints, at: Date.now() };
-  const { list, rank } = M.addRecord(records[level] || [], rec);
-  records[level] = list; store.set('records', records);
+  const { list, rank } = M.addRecord(records[key] || [], rec);
+  records[key] = list; store.set('best', records);
   $('#win .me').textContent = `${rec.tries}번 · ${clockText(rec.ms)}` + (rec.hints ? ` · 힌트 ${rec.hints}` : '');
   $('#win .rank').textContent = rank === 1 && list.length > 1 ? '🏆 새 최고 기록!' : rank ? rank + '등!' : '';
   const day = t => { const d = new Date(t); return (d.getMonth() + 1) + '/' + d.getDate(); };

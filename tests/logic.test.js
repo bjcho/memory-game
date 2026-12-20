@@ -10,9 +10,11 @@ test('fitStage keeps the whole stage on tablet screens', () => {
   }
 });
 
-test('levels are 2x2, 4x4, 6x6, 8x8', () => {
-  assert.deepStrictEqual(M.LEVELS, [[2, 2], [4, 4], [6, 6], [8, 8]]);
-  assert.deepStrictEqual(M.LEVELS.map((_, i) => M.levelName(i)), ['4장', '16장', '36장', '64장']);
+test('twelve levels, from 4 to 64 cards', () => {
+  assert.deepStrictEqual(M.LEVELS.map((_, i) => M.levelName(i)),
+    ['4장', '6장', '8장', '10장', '12장', '16장', '20장', '24장', '30장', '36장', '48장', '64장']);
+  for (const [c, r] of M.LEVELS) assert.ok(c >= r, 'wide boards lie on their side: ' + c + 'x' + r);
+  assert.deepStrictEqual(M.LEVELS.map((_, i) => M.levelKey(i)).slice(0, 3), ['2x2', '3x2', '4x2']);
 });
 
 test('deal puts every picture down exactly twice', () => {
@@ -70,8 +72,8 @@ test('flip: first, miss, busy, settle, match, win', () => {
   assert.strictEqual(M.isWon(g), true);
 });
 
-test('only the big games show the cards first: 0, 0, 6, 8 seconds', () => {
-  assert.deepStrictEqual(M.LEVELS.map(([c, r]) => M.previewMs(c, r)), [0, 0, 6000, 8000]);
+test('only the big games (36 cards and up) show the cards first', () => {
+  assert.deepStrictEqual(M.LEVELS.map(([c, r]) => M.previewMs(c, r)), [0, 0, 0, 0, 0, 0, 0, 0, 0, 6000, 8000, 8000]);
 });
 
 test('tries count every second card turned, match or miss', () => {
@@ -109,4 +111,11 @@ test('records: fewer tries first, then less time; top 5 kept; rank of the new on
   assert.strictEqual(add(20, 1000), 0, 'not in the top 5');
   assert.strictEqual(list.length, 5);
   assert.deepStrictEqual(list.map(r => r.tries), [8, 10, 10, 12, 15]);
+});
+
+test('stars and records saved under the old 4 sizes move to the new size keys', () => {
+  const m = M.migrate([0, 3], { 1: [{ tries: 9, ms: 1, hints: 0, at: 0 }] });
+  assert.deepStrictEqual(m.done, ['2x2', '8x8']);
+  assert.deepStrictEqual(Object.keys(m.best), ['4x4']);
+  assert.strictEqual(m.best['4x4'][0].tries, 9);
 });

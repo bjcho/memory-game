@@ -5,7 +5,9 @@
   const BOARD = { x: 160, y: 18, w: 1280, h: 964 };     // where the cards lie: all but the back button's strip
 
   // Board sizes, smallest first: [cols, rows]. Add a size here and the home screen grows a button.
-  const LEVELS = [[2, 2], [4, 4], [6, 6], [8, 8]];
+  // [columns, rows]: small steps for the little ones, then bigger ones. Boards lie on their side (columns >= rows).
+  const LEVELS = [[2, 2], [3, 2], [4, 2], [5, 2], [4, 3], [4, 4], [5, 4], [6, 4], [6, 5], [6, 6], [8, 6], [8, 8]];
+  const OLD_LEVELS = [[2, 2], [4, 4], [6, 6], [8, 8]];   // the first version had only these four
   const GAP = 0.08;                                     // space between cards, as a share of a card
   const STRETCH = 1.33;                                 // cards may be this much wider than tall, to use a wide screen
 
@@ -32,6 +34,15 @@
   }
 
   const levelName = i => LEVELS[i][0] * LEVELS[i][1] + '장';
+  const levelKey = i => LEVELS[i][0] + 'x' + LEVELS[i][1];
+
+  // Stars and records used to be saved by index into OLD_LEVELS; now they are saved by size ('4x4').
+  function migrate(oldStars, oldRecords) {
+    const key = i => OLD_LEVELS[i] ? OLD_LEVELS[i][0] + 'x' + OLD_LEVELS[i][1] : null;
+    const done = (oldStars || []).map(key).filter(Boolean), best = {};
+    for (const [i, list] of Object.entries(oldRecords || {})) if (key(i)) best[key(i)] = list;
+    return { done, best };
+  }
 
   // Cards as big as the board allows, row by row, centred; never stretched more than STRETCH either way.
   function cardRects(cols, rows) {
@@ -86,6 +97,6 @@
     return { list: kept, rank: kept.indexOf(rec) + 1 };
   }
 
-  const MG = { STAGE_W, STAGE_H, BOARD, LEVELS, fitStage, mulberry32, shuffleWith, levelName, cardRects, deal, createGame, flip, settle, isWon, previewMs, hintPair, addRecord };
+  const MG = { STAGE_W, STAGE_H, BOARD, LEVELS, levelKey, migrate, fitStage, mulberry32, shuffleWith, levelName, cardRects, deal, createGame, flip, settle, isWon, previewMs, hintPair, addRecord };
   if (typeof module === 'object' && module.exports) module.exports = MG; else root.MG = MG;
 })(this);
